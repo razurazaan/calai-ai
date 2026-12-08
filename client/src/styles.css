@@ -12,6 +12,8 @@
   --fat: #4a86e8;
   --good: #2fa866;
   --danger: #d93a3a;
+  --water: #3b9eff;
+  --avatar-from: #ffb347;
   --icon: #4a2c1d; /* dark brown, matches the coffee bean in the logo */
   --on-icon: #ffffff; /* icon/text on a var(--icon) fill (active nav pill, add button) */
   --shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
@@ -512,7 +514,67 @@ label.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; 
 @media (prefers-reduced-motion: reduce) {
   .foot.lit { animation: none; }
   .steps-bar > div { transition: none; }
+  .skeleton, .water-wave, .confetti i, .toast { animation: none; }
+  .water-level { transition: none; }
 }
+
+/* ---------- Loading skeleton ---------- */
+.skeleton {
+  background: linear-gradient(90deg, var(--soft) 25%, var(--line) 50%, var(--soft) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ---------- Water tracker ---------- */
+.water-card { gap: 18px; align-items: center; }
+.water-glass { flex-shrink: 0; }
+.water-glass-bg { fill: var(--soft); }
+.water-glass-line { fill: none; stroke: var(--line); stroke-width: 2; }
+.water-level { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s; }
+.water-wave { fill: var(--water); animation: water-slide 2.8s linear infinite; }
+.water-wave.back { fill: color-mix(in srgb, var(--water) 65%, transparent); animation-duration: 4.2s; animation-direction: reverse; }
+@keyframes water-slide { to { transform: translateX(-64px); } }
+.water-label { font-size: 13px; font-weight: 700; color: var(--water); }
+.water-amount { font-size: 26px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.15; }
+.water-done { color: var(--good); font-weight: 600; }
+.water-minus, .water-add {
+  border: 0; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  background: color-mix(in srgb, var(--water) 14%, transparent); color: var(--water);
+  height: 34px; padding: 0 14px;
+}
+.water-minus { width: 34px; padding: 0; }
+.water-minus:disabled { opacity: 0.35; cursor: default; }
+
+/* ---------- Goal & streak celebrations ---------- */
+.celebrate { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+.confetti { position: absolute; inset: 0; overflow: hidden; }
+.confetti i {
+  position: absolute; top: -16px; left: var(--x); width: var(--w); height: var(--h);
+  border-radius: var(--r); background: var(--c);
+  animation: confetti-fall var(--d) cubic-bezier(0.2, 0.6, 0.4, 1) var(--delay) both;
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--drift), 102vh, 0) rotate(var(--spin)); opacity: 0; }
+}
+.toast {
+  pointer-events: auto; position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); width: min(390px, calc(100vw - 28px));
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  background: var(--card); color: var(--text); border: 1px solid var(--line);
+  border-radius: 18px; padding: 12px 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+  font: inherit; cursor: pointer;
+  animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1), toast-out 0.3s ease 3.1s forwards;
+}
+.toast-emoji { font-size: 28px; line-height: 1; }
+.toast .grow { display: flex; flex-direction: column; gap: 2px; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, -18px); } }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, -12px); } }
 
 /* ---------- Pink theme: used when the logged-in user's gender is female (theme.js) ---------- */
 :root[data-theme="female"] {

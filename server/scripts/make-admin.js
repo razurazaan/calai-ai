@@ -12,7 +12,7 @@ if (!email) {
 
 await mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/calai", { serverSelectionTimeoutMS: 5000 });
 const role = flag === "--remove" ? "user" : "admin";
-const user = await User.findOneAndUpdate({ email: email.toLowerCase().trim() }, { role }, { new: true });
+const user = await User.findOneAndUpdate({ email: email.toLowerCase().trim() }, { role }, { returnDocument: "after" });
 console.log(user ? `${user.email} is now: ${role}` : `No account with email ${email}. Sign up in the app first.`);
 await mongoose.disconnect();
 process.exit(user ? 0 : 1);

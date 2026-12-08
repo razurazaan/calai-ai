@@ -58,8 +58,8 @@ async function subscriptionStats(since, totalUsers) {
     onTrial, trialsStarted, trialsEver, trialsConverted, trialsDaily, onComp,
   ] = await Promise.all([
     User.countDocuments(paying),
-    User.aggregate([{ $match: active }, { $group: { _id: "$plan.period", n: { $sum: 1 } } }]),
-    User.aggregate([{ $match: active }, { $group: { _id: "$plan.source", n: { $sum: 1 } } }]),
+    User.aggregate([{ $match: paying }, { $group: { _id: "$plan.period", n: { $sum: 1 } } }]),
+    User.aggregate([{ $match: paying }, { $group: { _id: "$plan.source", n: { $sum: 1 } } }]),
     User.countDocuments({ "plan.firstProAt": { $gte: since } }),
     // Paid at some point, not Pro now
     User.countDocuments({ "plan.firstProAt": { $ne: null }, $nor: [active] }),
@@ -67,14 +67,21 @@ async function subscriptionStats(since, totalUsers) {
     Payment.aggregate([{ $match: { ...inRange, status: "paid" } }, { $group: { _id: "$currency", amount: { $sum: "$amount" }, n: { $sum: 1 } } }]),
     Payment.aggregate([{ $match: { ...inRange, status: "refunded" } }, { $group: { _id: "$currency", amount: { $sum: "$amount" }, n: { $sum: 1 } } }]),
     Payment.aggregate([{ $match: { status: "paid" } }, { $group: { _id: "$currency", amount: { $sum: "$amount" }, n: { $sum: 1 } } }]),
-    // Monthly recurring revenue: each active Pro user's latest monthly/yearly payment, yearly ÷ 12
+    // Monthly recurring revenue: each active paying monthly/yearly Pro user's latest payment, yearly ÷ 12
     Payment.aggregate([
       { $match: { status: "paid", period: { $in: ["monthly", "yearly"] } } },
       { $sort: { createdAt: -1 } },
       { $group: { _id: "$user", amount: { $first: "$amount" }, currency: { $first: "$currency" }, period: { $first: "$period" } } },
       { $lookup: { from: User.collection.name, localField: "_id", foreignField: "_id", as: "u" } },
       { $unwind: "$u" },
-      { $match: { "u.plan.tier": "pro", $or: [{ "u.plan.expiresAt": null }, { "u.plan.expiresAt": { $gt: now } }] } },
+      {
+        $match: {
+          "u.plan.tier": "pro",
+          "u.plan.period": { $in: ["monthly", "yearly"] },
+          "u.plan.comp": { $ne: true },
+          $or: [{ "u.plan.expiresAt": null }, { "u.plan.expiresAt": { $gt: now } }],
+        },
+      },
       {
         $group: {
           _id: "$currency",
@@ -318,6 +325,7 @@ const SORTS = {
   lastActive: { lastActiveAt: -1 },
   newest: { createdAt: -1 },
   oldest: { createdAt: 1 },
+  logins: { loginCount: -1 },
   name: { name: 1 },
   aiCalls: { "stats.aiCalls": -1 },
   logs: { "stats.logs": -1 },
@@ -325,13 +333,17 @@ const SORTS = {
   expiring: { "plan.expiresAt": 1 },
 };
 
-function userFilter(q, status, platform) {
+function userFilter(q, status, platform, provider) {
   const and = [];
   if (q) {
-    const re = new RegExp(escapeRe(String(q).trim()), "i");
-    and.push({ $or: [{ name: re }, { email: re }] });
+    const trimmed = String(q).trim();
+    const re = new RegExp(escapeRe(trimmed), "i");
+    const or = [{ name: re }, { email: re }];
+    if (mongoose.isValidObjectId(trimmed)) or.push({ _id: oid(trimmed) });
+    and.push({ $or: or });
   }
   if (status === "admin") and.push({ role: "admin" });
+  if (status === "active") and.push({ disabled: { $ne: true } });
   if (status === "disabled") and.push({ disabled: true });
   if (status === "active7") and.push({ lastActiveAt: { $gte: new Date(Date.now() - 7 * DAY_MS) } });
   if (status === "inactive") and.push({ $or: [{ lastActiveAt: null }, { lastActiveAt: { $lt: new Date(Date.now() - 30 * DAY_MS) } }] });
@@ -341,8 +353,20 @@ function userFilter(q, status, platform) {
   if (status === "free") and.push({ $nor: [proActiveQuery()] });
   if (status === "lapsed") and.push({ "plan.firstProAt": { $ne: null } }, { $nor: [proActiveQuery()] });
   if (["web", "android", "ios"].includes(platform)) and.push({ $or: [{ lastPlatform: platform }, { signupPlatform: platform }] });
+  const hasEmail = { $or: [{ authProviders: "email" }, { password: { $exists: true, $ne: null } }] };
+  const hasGoogle = { $or: [{ authProviders: "google" }, { googleId: { $exists: true, $ne: null } }] };
+  if (provider === "email") and.push(hasEmail);
+  if (provider === "google") and.push(hasGoogle);
+  if (provider === "both") and.push(hasEmail, hasGoogle);
   return and.length ? { $and: and } : {};
 }
+
+const loginProvidersOf = (u) => {
+  const list = Array.isArray(u.authProviders) ? [...u.authProviders] : [];
+  if (u.hasPassword && !list.includes("email")) list.unshift("email");
+  if (u.hasGoogle && !list.includes("google")) list.push("google");
+  return list.length ? list : ["email"];
+};
 
 // Users with their lifetime counts attached (for lists and CSV)
 function usersWithStats(filter, sort, skip, limit) {
@@ -382,6 +406,8 @@ function usersWithStats(filter, sort, skip, limit) {
     },
     {
       $addFields: {
+        hasPassword: { $gt: [{ $strLenCP: { $ifNull: ["$password", ""] } }, 0] },
+        hasGoogle: { $gt: [{ $strLenCP: { $ifNull: ["$googleId", ""] } }, 0] },
         stats: {
           aiCalls: { $ifNull: [{ $first: "$ai.aiCalls" }, 0] },
           aiPhoto: { $ifNull: [{ $first: "$ai.aiPhoto" }, 0] },
@@ -395,7 +421,7 @@ function usersWithStats(filter, sort, skip, limit) {
         },
       },
     },
-    { $project: { password: 0, ai: 0, fl: 0, weights: 0 } },
+    { $project: { password: 0, googleId: 0, ai: 0, fl: 0, weights: 0 } },
     { $sort: { ...sort, _id: -1 } },
   ];
   if (skip) pipeline.push({ $skip: skip });
@@ -410,21 +436,44 @@ router.get(
   wrap(async (req, res) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
     const page = Math.max(1, Number(req.query.page) || 1);
-    let filter = userFilter(req.query.q, req.query.status, req.query.platform);
+    let filter = userFilter(req.query.q, req.query.status, req.query.platform, req.query.provider);
     const sort = SORTS[req.query.sort] || SORTS.lastActive;
     // "Pro expiring soonest" only lists Pro that is active and has an end date. Otherwise free users and
     // lifetime Pro (no end date) would sort before every real expiry date.
     if (req.query.sort === "expiring")
       filter = { $and: [filter, proActiveQuery(), { "plan.expiresAt": { $ne: null } }] };
-    const [total, users] = await Promise.all([
-      User.countDocuments(filter),
-      usersWithStats(filter, sort, (page - 1) * limit, limit),
-    ]);
+    const now = Date.now();
+    const ago = (ms) => new Date(now - ms);
+    const [total, users, totalRegistered, activeAccounts, activeUsers, activeUsers24h, newRegistrations7d, newRegistrations30d] =
+      await Promise.all([
+        User.countDocuments(filter),
+        usersWithStats(filter, sort, (page - 1) * limit, limit),
+        User.countDocuments(),
+        User.countDocuments({ disabled: { $ne: true } }),
+        User.countDocuments({ disabled: { $ne: true }, lastActiveAt: { $gte: ago(7 * DAY_MS) } }),
+        User.countDocuments({ disabled: { $ne: true }, lastActiveAt: { $gte: ago(DAY_MS) } }),
+        User.countDocuments({ createdAt: { $gte: ago(7 * DAY_MS) } }),
+        User.countDocuments({ createdAt: { $gte: ago(30 * DAY_MS) } }),
+      ]);
     res.json({
       total,
       page,
       pages: Math.max(1, Math.ceil(total / limit)),
-      users: users.map((u) => ({ ...u, isPro: isPro(u), scansToday: scansToday(u), aiLimit: aiLimitFor(u) })),
+      summary: {
+        totalRegistered,
+        activeAccounts,
+        activeUsers,
+        activeUsers24h,
+        newRegistrations7d,
+        newRegistrations30d,
+      },
+      users: users.map(({ hasGoogle, ...u }) => ({
+        ...u,
+        authProviders: loginProvidersOf({ ...u, hasGoogle }),
+        isPro: isPro(u),
+        scansToday: scansToday(u),
+        aiLimit: aiLimitFor(u),
+      })),
     });
   })
 );
@@ -435,7 +484,12 @@ router.get(
   wrap(async (req, res) => {
     const user = await User.findById(req.params.id).lean();
     if (!user) return res.status(404).json({ message: "User not found" });
+    const hasPassword = Boolean(user.password);
+    const hasGoogle = Boolean(user.googleId);
     delete user.password;
+    delete user.googleId;
+    user.hasPassword = hasPassword;
+    user.authProviders = loginProvidersOf({ ...user, hasPassword, hasGoogle });
 
     const days = clampDays(req.query.days);
     const since = new Date(Date.parse(utcDay()) - (days - 1) * DAY_MS);
@@ -583,7 +637,7 @@ router.patch(
   wrap(async (req, res) => {
     const { status, cancelPro: cancel } = req.body || {};
     if (!["paid", "refunded"].includes(status)) return res.status(400).json({ message: "Status must be paid or refunded" });
-    const payment = await Payment.findByIdAndUpdate(req.params.id, { status }, { new: true, runValidators: true });
+    const payment = await Payment.findByIdAndUpdate(req.params.id, { status }, { returnDocument: "after", runValidators: true });
     if (!payment) return res.status(404).json({ message: "Payment not found" });
     if (cancel) {
       const user = await User.findById(payment.user);
@@ -683,11 +737,11 @@ router.get(
     if (req.params.file === "users.csv") {
       const users = await usersWithStats({}, { createdAt: -1 });
       csv = toCsv(
-        ["id", "name", "email", "role", "disabled", "onboarded", "createdAt", "lastLoginAt", "lastActiveAt", "loginCount",
+        ["id", "name", "email", "role", "accountStatus", "disabled", "loginProvider", "onboarded", "createdAt", "lastLoginAt", "lastActiveAt", "loginCount",
           "signupPlatform", "lastPlatform", "plan", "proActive", "planPeriod", "planSource", "proGivenFree", "proSince", "proExpiresAt", "firstProAt",
           "aiCalls", "aiPhoto", "aiText", "aiFailed", "tokens", "foodLogs", "daysLogged", "aiDailyLimit",
           "gender", "age", "heightCm", "weightKg", "targetWeightKg", "goal", "activity", "calorieGoal"],
-        users.map((u) => [u._id, u.name, u.email, u.role, u.disabled, u.onboarded, u.createdAt, u.lastLoginAt, u.lastActiveAt, u.loginCount,
+        users.map((u) => [u._id, u.name, u.email, u.role, u.disabled ? "disabled" : "active", u.disabled, loginProvidersOf(u).join("+"), u.onboarded, u.createdAt, u.lastLoginAt, u.lastActiveAt, u.loginCount,
           u.signupPlatform, u.lastPlatform, u.plan?.tier || "free", isPro(u), u.plan?.period, u.plan?.source, Boolean(u.plan?.comp), u.plan?.since, u.plan?.expiresAt, u.plan?.firstProAt,
           u.stats.aiCalls, u.stats.aiPhoto, u.stats.aiText, u.stats.aiFailed, u.stats.tokens, u.stats.logs, u.stats.daysLogged, u.aiDailyLimit,
           u.profile?.gender, u.profile?.age, u.profile?.heightCm, u.profile?.weightKg, u.profile?.targetWeightKg, u.profile?.goal, u.profile?.activity, u.goals?.calories])

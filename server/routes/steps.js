@@ -69,7 +69,7 @@ router.put(
     const row = await StepLog.findOneAndUpdate(
       { user: req.userId, date },
       { $set: { steps: Math.round(steps), source: "manual" } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
     res.json({ date, steps: row.steps, source: row.source });
   })

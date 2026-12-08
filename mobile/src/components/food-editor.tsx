@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Bar, Button, Card, Dot, ErrorText, Input, Row, Segmented, Txt } from '@/components/ui';
 import { api } from '@/lib/api';
+import { haptic } from '@/lib/haptics';
 import { applyNutrient, applyPortion, commitPortion, makeBase } from '@/lib/portion';
 import { useColors, type Palette } from '@/lib/theme';
 import type { Confidence, FoodDraft, MealType } from '@/lib/types';
@@ -86,6 +87,7 @@ export function FoodEditor({
       } else {
         await api(`/logs/${initial._id}`, { method: 'PUT', body });
       }
+      haptic.success();
       onSaved();
     } catch (err) {
       setError((err as Error).message);

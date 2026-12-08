@@ -29,18 +29,19 @@ export const ShinyText = ({ children, className = "" }) => <span className={`shi
 // A number that counts up to `value` when it appears or changes
 export function CountUp({ value, duration = 700, format }) {
   const [shown, setShown] = useState(reducedMotion() ? value : 0);
-  const from = useRef(0);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
   useEffect(() => {
     if (reducedMotion()) return setShown(value);
     const start = performance.now();
-    const a = from.current;
+    const a = shownRef.current;
+    if (a === value) return;
     let raf;
     const tick = (t) => {
       const p = Math.min(1, (t - start) / duration);
       const eased = 1 - (1 - p) ** 3;
       setShown(Math.round(a + (value - a) * eased));
       if (p < 1) raf = requestAnimationFrame(tick);
-      else from.current = value;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

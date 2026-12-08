@@ -17,6 +17,11 @@ export default function AddFood() {
   const params = useLocalSearchParams<{ mode: string; date?: string }>();
   const mode = params.mode === 'describe' || params.mode === 'manual' ? params.mode : 'scan';
   const date = params.date || dateStr();
+  // Re-mount when mode or date changes (e.g. "Add manually instead") so state resets cleanly
+  return <AddFoodScreen key={`${mode}:${date}`} mode={mode} date={date} />;
+}
+
+function AddFoodScreen({ mode, date }: { mode: 'scan' | 'describe' | 'manual'; date: string }) {
   const router = useRouter();
   const c = useColors();
 

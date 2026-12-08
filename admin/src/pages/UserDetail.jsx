@@ -5,7 +5,7 @@ import { useAuth } from "../App.jsx";
 import { AiEventsTable } from "./AiActivity.jsx";
 import { HBars, Legend, LineChart, SeriesTable, StackedBars, fmt } from "./charts.jsx";
 import PlanCard from "./PlanCard.jsx";
-import { Loading, PLATFORM_LABEL, PlanBadge, RangePicker, Tile, dateTime, timeAgo, useApi } from "./shared.jsx";
+import { AccountStatusBadge, Loading, PLATFORM_LABEL, PlanBadge, ProviderBadges, RangePicker, Tile, dateTime, timeAgo, useApi } from "./shared.jsx";
 
 const AI_SERIES = [
   { key: "aiPhoto", label: "Photo scans", color: "var(--s1)" },
@@ -66,13 +66,17 @@ export default function UserDetail() {
             <h2>
               {u.name}{" "}
               <PlanBadge user={u} />{" "}
+              <AccountStatusBadge disabled={u.disabled} />{" "}
+              <ProviderBadges providers={u.authProviders} />{" "}
               {u.role === "admin" && <span className="badge good">Admin</span>}{" "}
-              {u.disabled && <span className="badge bad">Disabled</span>}{" "}
               {!u.onboarded && <span className="badge warn">Not onboarded</span>}
             </h2>
-            <div className="small muted">{u.email}</div>
+            <div className="small muted">User id: <b>{u.email}</b></div>
             <div className="small muted">
-              Joined {dateTime(u.createdAt)} · Last login {timeAgo(u.lastLoginAt)} ({fmt(u.loginCount || 0)} logins) · Last active {timeAgo(u.lastActiveAt)}
+              Account ID: <span style={{ fontFamily: "monospace" }}>{u._id}</span>
+            </div>
+            <div className="small muted">
+              Registered {dateTime(u.createdAt)} · Last login {u.lastLoginAt ? `${timeAgo(u.lastLoginAt)} (${dateTime(u.lastLoginAt)})` : "never"} ({fmt(u.loginCount || 0)} logins) · Last active {timeAgo(u.lastActiveAt)}
             </div>
             <div className="small muted">
               Signed up on {PLATFORM_LABEL[u.signupPlatform] || "–"} · Last used {PLATFORM_LABEL[u.lastPlatform] || "–"}
@@ -190,7 +194,7 @@ export default function UserDetail() {
                     <td className="small">{l.date}</td>
                     <td className="small">{l.mealType}</td>
                     <td className="small">{SOURCE[l.source] || l.source}</td>
-                    <td className="num">{fmt(Math.round(l.calories * (l.servings || 1)))}</td>
+                    <td className="num">{fmt(Math.round(l.calories * (l.servings ?? 1)))}</td>
                     <td className="num small">{l.protein} / {l.carbs} / {l.fat}</td>
                     <td className="num">{l.servings}</td>
                   </tr>

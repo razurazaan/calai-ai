@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { RADIUS, useColors } from '@/lib/theme';
+import { RADIUS, shadow, useColors } from '@/lib/theme';
 
 // ---- Text -------------------------------------------------------------------------------
 type TxtProps = TextProps & {
@@ -85,7 +85,7 @@ export function Row({ children, style, between }: { children: ReactNode; style?:
 
 export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
   const c = useColors();
-  const base = [styles.card, { backgroundColor: c.card }, style];
+  const base = [styles.card, shadow(c), { backgroundColor: c.card }, style];
   if (!onPress) return <View style={base}>{children}</View>;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [base, pressed && { opacity: 0.7 }]}>
@@ -176,8 +176,8 @@ export function Segmented<T extends string | number>({
           <Pressable
             key={String(o.value)}
             onPress={() => onChange(o.value)}
-            style={[styles.segment, active && { backgroundColor: c.card }]}>
-            <Text style={{ color: active ? c.text : c.muted, fontWeight: '600', fontSize: 13 }}>{o.label}</Text>
+            style={[styles.segment, active && [{ backgroundColor: c.card }, shadow(c)]]}>
+            <Text style={{ color: active ? c.text : c.muted, fontWeight: '600', fontSize: 14 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -193,7 +193,7 @@ export function Choice({ title, subtitle, active, onPress }: { title: string; su
       onPress={onPress}
       style={[
         styles.choice,
-        { backgroundColor: active ? c.primary : c.card, borderColor: active ? c.primary : c.line },
+        { backgroundColor: active ? c.primary : c.soft, borderColor: 'transparent' },
       ]}>
       <Text style={{ color: active ? c.onPrimary : c.text, fontWeight: '600', fontSize: 16 }}>{title}</Text>
       {subtitle && (
@@ -209,7 +209,7 @@ export function ErrorText({ children }: { children: ReactNode }) {
   const c = useColors();
   if (!children) return null;
   return (
-    <View style={[styles.error, { backgroundColor: c.danger + '1a' }]}>
+    <View style={[styles.error, { backgroundColor: c.errorBg }]}>
       <Text style={{ color: c.danger, fontSize: 14 }}>{children}</Text>
     </View>
   );
@@ -239,10 +239,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   btnSm: { height: 38, paddingHorizontal: 16 },
-  input: { height: 52, borderRadius: 14, borderWidth: 1, paddingHorizontal: 16, fontSize: 16 },
-  segmented: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
-  segment: { flex: 1, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  choice: { borderRadius: 18, borderWidth: 1.5, padding: 18 },
+  input: { height: 52, borderRadius: 14, borderWidth: 1.5, paddingHorizontal: 16, fontSize: 16 },
+  segmented: { flexDirection: 'row', borderRadius: 999, padding: 4, gap: 4 },
+  segment: { flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  choice: { borderRadius: 16, borderWidth: 2, paddingVertical: 16, paddingHorizontal: 18 },
   error: { borderRadius: 12, padding: 12 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
 });

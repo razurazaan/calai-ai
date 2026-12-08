@@ -21,7 +21,7 @@ function pick(body) {
 function totalsOf(entries) {
   const t = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   for (const e of entries) {
-    const s = e.servings || 1;
+    const s = e.servings ?? 1;
     t.calories += e.calories * s;
     t.protein += e.protein * s;
     t.carbs += e.carbs * s;
@@ -102,7 +102,7 @@ router.put(
     const entry = await FoodLog.findOneAndUpdate(
       { _id: req.params.id, user: req.userId },
       data,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!entry) return res.status(404).json({ message: "Entry not found" });
     res.json(entry);

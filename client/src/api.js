@@ -4,7 +4,13 @@ const TOKEN_KEY = "calsnap_token";
 // works for both, which lets the same bundle go live on the website and in the apps (live updates).
 export const SERVER_URL = "https://calai-ai.onrender.com";
 const IS_NATIVE = Boolean(window.Capacitor?.isNativePlatform?.());
-const API_BASE = IS_NATIVE ? (import.meta.env.VITE_API_URL || SERVER_URL).replace(/\/$/, "") : "";
+export const API_BASE = IS_NATIVE ? (import.meta.env.VITE_API_URL || SERVER_URL).replace(/\/$/, "") : "";
+
+// Which platform this is, for the admin website's analytics: the Capacitor Android build or the website
+export const CLIENT = (() => {
+  const p = window.Capacitor?.getPlatform?.();
+  return p === "android" || p === "ios" ? p : "web";
+})();
 
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t) =>
@@ -27,13 +33,7 @@ export async function download(path, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Which platform this is, for the admin website's analytics: the Capacitor Android build or the website
-const CLIENT = (() => {
-  const p = window.Capacitor?.getPlatform?.();
-  return p === "android" || p === "ios" ? p : "web";
-})();
-
-export async function api(path,{ method = "GET", body } = {}) {
+export async function api(path, { method = "GET", body } = {}) {
   const headers = { "Content-Type": "application/json", "X-Client": CLIENT };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;

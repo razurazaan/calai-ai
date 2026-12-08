@@ -162,7 +162,7 @@ async function reserveScan(userId) {
   const user = await User.findOneAndUpdate(
     { _id: userId, "scanUsage.date": day, "scanUsage.count": { $lt: limit } },
     { $inc: { "scanUsage.count": 1 } },
-    { new: true, projection: { scanUsage: 1 } }
+    { returnDocument: "after", projection: { scanUsage: 1 } }
   );
   if (!user) {
     throw new HttpError(
@@ -184,9 +184,9 @@ const refundScan = (userId) =>
     { $inc: { "scanUsage.count": -1 } }
   ).catch(() => {});
 
-// Overloaded / server-side / timed-out errors are worth retrying on another model
+// Overloaded / server-side / missing-model / timed-out errors are worth retrying on another model
 const isTransient = (err) =>
-  (err instanceof ApiError && (err.status >= 500 || err.status === 429)) ||
+  (err instanceof ApiError && (err.status >= 500 || err.status === 429 || err.status === 404)) ||
   err?.name === "AbortError" ||
   /timed? ?out|fetch failed/i.test(err?.message || "");
 
@@ -204,6 +204,7 @@ async function generateWithFallback(request) {
       });
       return { response, model };
     } catch (err) {
+      if (err && typeof err === "object") err.model = model;
       lastErr = err;
       if (isLast || !isTransient(err)) throw err;
       console.warn(`Gemini model ${model} unavailable (${err.status || err.message}); trying ${models[i + 1]}`);
@@ -224,7 +225,7 @@ function toHttpError(err) {
     if (err.status === 401 || err.status === 403 || /api key/i.test(msg))
       return new HttpError(503, "AI service is not configured correctly (check GEMINI_API_KEY).");
     if (err.status === 404)
-      return new HttpError(503, `AI model "${MODEL}" is not available. Check GEMINI_MODEL in .env.`);
+      return new HttpError(503, `AI model "${err.model || MODEL}" is not available. Check GEMINI_MODEL in .env.`);
     if (err.status === 400)
       return new HttpError(400, "The AI couldn't process this image. Try a different photo.");
     return new HttpError(502, "The AI service is temporarily unavailable. Please try again.");

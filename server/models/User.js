@@ -6,6 +6,9 @@ export const PERIODS = [...PAID_PERIODS, "trial"]; // "trial" = free Pro trial, 
 export const PAYMENT_PROVIDERS = ["manual", "google_play", "app_store", "razorpay", "stripe", "other"];
 export const PROVIDERS = [...PAYMENT_PROVIDERS, "trial"];
 
+// Auth providers a user can have
+export const AUTH_PROVIDERS = ["email", "google"];
+
 // The client sends X-Client: web | android | ios
 export const clientPlatform = (req) => {
   const p = String(req.headers["x-client"] || "").toLowerCase();
@@ -16,7 +19,10 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    password: { type: String, required: true },
+    password: { type: String }, // optional for Google-only accounts
+    emailVerified: { type: Boolean, default: true, index: true },
+    authProviders: [{ type: String, enum: AUTH_PROVIDERS, default: ["email"] }],
+    googleId: { type: String, sparse: true, index: true },
     onboarded: { type: Boolean, default: false },
     profile: {
       gender: { type: String, enum: ["male", "female"], default: "male" },
@@ -37,6 +43,7 @@ const userSchema = new mongoose.Schema(
       carbs: { type: Number, default: 220 },
       fat: { type: Number, default: 65 },
       steps: { type: Number, default: 10000 },
+      water: { type: Number, default: 2500 }, // ml per day
     },
     weights: [{ date: String, kg: Number }],
     // AI scans used today (UTC day), for the per-user daily limit
@@ -71,7 +78,10 @@ const userSchema = new mongoose.Schema(
 
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
+  obj.userId = obj.email;
+  obj.hasPassword = Boolean(obj.password);
   delete obj.password;
+  delete obj.googleId;
   return obj;
 };
 

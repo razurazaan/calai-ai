@@ -38,6 +38,26 @@ export function PlanBadge({ user }) {
 export const dateTime = (d) =>
   d ? new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "–";
 
+const PROVIDER_META = {
+  email: "User id",
+  google: "Google",
+};
+
+export function ProviderBadges({ providers = [] }) {
+  const list = providers.length ? providers : ["email"];
+  return (
+    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+      {list.map((p) => (
+        <span key={p} className="badge">{PROVIDER_META[p] || p}</span>
+      ))}
+    </span>
+  );
+}
+
+export function AccountStatusBadge({ disabled }) {
+  return disabled ? <span className="badge bad">Disabled</span> : <span className="badge good">Active</span>;
+}
+
 const STATUS = {
   success: ["good", "✓ Success"],
   "no-food": ["warn", "No food"],

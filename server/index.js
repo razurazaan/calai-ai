@@ -2,6 +2,8 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
+import session from "express-session";
+import passport from "passport";
 import os from "node:os";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -12,16 +14,32 @@ import aiRoutes from "./routes/ai.js";
 import adminRoutes from "./routes/admin.js";
 import billingRoutes from "./routes/billing.js";
 import stepRoutes from "./routes/steps.js";
+import waterRoutes from "./routes/water.js";
+import statsRoutes from "./routes/stats.js";
 import appRoutes, { updatesDir } from "./routes/app.js";
 import { initJwtSecret } from "./middleware/auth.js";
 import { loadGeminiKey } from "./utils/geminiKey.js";
+import "./utils/googleOAuth.js"; // initialize passport Google strategy
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(__dirname, "../client/dist");
 const clientIndex = path.join(clientDist, "index.html");
 const app = express();
+app.set("trust proxy", 1);
 app.use(cors());
 app.use(express.json({ limit: "8mb" })); // food photos arrive as base64
+
+// Session for OAuth
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "dev-session-secret",
+    resave: false,
+    saveUninitialized: false,
+    cookie: { secure: process.env.NODE_ENV === "production", maxAge: 10 * 60 * 1000 }, // 10 min
+  })
+);
+app.use(passport.initialize());
+app.use(passport.session());
 
 app.get("/api/health", (_req, res) =>
   res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) })
@@ -32,6 +50,8 @@ app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/billing", billingRoutes);
 app.use("/api/steps", stepRoutes);
+app.use("/api/water", waterRoutes);
+app.use("/api/stats", statsRoutes);
 app.use("/api/app", appRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ message: "API route not found" }));
 
@@ -39,7 +59,9 @@ app.use("/api", (_req, res) => res.status(404).json({ message: "API route not fo
 app.use("/updates", express.static(updatesDir, { fallthrough: false, immutable: true, maxAge: "365d" }));
 
 app.use(express.static(clientDist));
-app.get("*", (req, res, next) => {
+// SPA fallback - serve index.html for any non-API route
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api") || req.path.startsWith("/updates")) return next();
   if (!existsSync(clientIndex)) return res.status(404).json({ message: "Not found" });
   res.sendFile(clientIndex, (err) => {
     if (err) next(err);

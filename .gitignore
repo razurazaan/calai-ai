@@ -9,3 +9,5 @@ client/updates/
 client/android/keystore.properties
 *.jks
 *.keystore
+
+.vercel

@@ -5,6 +5,39 @@
 # Only needed for native changes (new plugin, permission, icon, app name) and the first release.
 # Everyday changes reach installed apps through live updates when the server is deployed.
 workflows:
+  # FREE testing, no Apple Developer account: builds an UNSIGNED .ipa on Codemagic's free Mac minutes.
+  # Download CalSnap-unsigned.ipa from the build's Artifacts, then install it from Windows with
+  # Sideloadly + a free Apple ID (the app must be re-installed every 7 days).
+  ios-unsigned:
+    name: CalSnap iOS (unsigned, free test)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install dependencies
+        script: cd client && npm ci
+      - name: Build the web app and copy it into the iOS project
+        script: |
+          cd client
+          npm run build
+          npx cap sync ios
+      - name: Build the app without signing
+        script: |
+          cd client/ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package as .ipa
+        script: |
+          cd client/ios/App
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qr "$CM_BUILD_DIR/CalSnap-unsigned.ipa" Payload
+    artifacts:
+      - CalSnap-unsigned.ipa
+
   ios-testflight:
     name: CalSnap iOS
     max_build_duration: 60

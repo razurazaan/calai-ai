@@ -48,6 +48,7 @@ function RootStack() {
 
         <Stack.Protected guard={!!user?.onboarded}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="plans" />
           <Stack.Screen
             name="add/[mode]"
             options={{ headerShown: true, headerTransparent: false, headerShadowVisible: false, headerBackTitle: 'Back' }}

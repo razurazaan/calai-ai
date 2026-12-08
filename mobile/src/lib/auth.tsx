@@ -27,6 +27,11 @@ export function useUser() {
   return user;
 }
 
+// The logged-in user's gender (picks the colour theme). Safe to call outside <AuthProvider>.
+export function useGender() {
+  return useContext(AuthCtx)?.user?.profile?.gender;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);

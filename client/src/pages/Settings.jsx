@@ -10,7 +10,7 @@ const ADMIN_URL =
 
 export default function Settings() {
   const { user, setUser, logout } = useAuth();
-  const [goals, setGoals] = useState(user.goals);
+  const [goals, setGoals] = useState(() => ({ ...user.goals, steps: user.goals?.steps ?? 10000, water: user.goals?.water ?? 2500 }));
   const [profile, setProfile] = useState(user.profile);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -86,6 +86,9 @@ export default function Settings() {
         <label className="field">👟 Steps
           <input className="input" type="number" value={goals.steps ?? 10000} onChange={(e) => setGoals({ ...goals, steps: e.target.value })} />
         </label>
+        <label className="field">💧 Water (ml)
+          <input className="input" type="number" value={goals.water ?? 2500} onChange={(e) => setGoals({ ...goals, water: e.target.value })} />
+        </label>
         <button className="btn" onClick={saveGoals}>Save goals</button>
       </div>
 
@@ -123,7 +126,7 @@ export default function Settings() {
 
       <button className="btn danger" onClick={logout}>Log out</button>
 
-      <DeleteAccount onDeleted={logout} />
+      <DeleteAccount hasPassword={user.hasPassword !== false} onDeleted={logout} />
 
       <div className="small muted center">
         <a href="/privacypolicy.html" target="_blank" rel="noreferrer" className="muted">Privacy policy</a>
@@ -132,8 +135,8 @@ export default function Settings() {
   );
 }
 
-// Permanently deletes the account and all of its data, after asking for the password again
-function DeleteAccount({ onDeleted }) {
+// Permanently deletes the account and all of its data, after asking for confirmation
+function DeleteAccount({ hasPassword = true, onDeleted }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -144,7 +147,7 @@ function DeleteAccount({ onDeleted }) {
     setBusy(true);
     setError("");
     try {
-      await api("/auth/me", { method: "DELETE", body: { password } });
+      await api("/auth/me", { method: "DELETE", body: hasPassword ? { password } : { confirm: password } });
       onDeleted();
     } catch (err) {
       setError(err.message);
@@ -159,6 +162,7 @@ function DeleteAccount({ onDeleted }) {
       </button>
     );
   }
+  const canConfirm = hasPassword ? Boolean(password) : password.trim().toUpperCase() === "DELETE";
   return (
     <form className="card stack" onSubmit={remove}>
       <h3 style={{ color: "var(--danger)" }}>Delete account</h3>
@@ -166,15 +170,22 @@ function DeleteAccount({ onDeleted }) {
         This permanently deletes your account, profile, food logs and photos, weight and step history.
         It can't be undone.
       </p>
-      <label className="field small">Enter your password to confirm
-        <input className="input" type="password" autoComplete="current-password" value={password}
-          onChange={(e) => setPassword(e.target.value)} />
+      <label className="field small">
+        {hasPassword ? "Enter your password to confirm" : "Type DELETE to confirm"}
+        <input
+          className="input"
+          type={hasPassword ? "password" : "text"}
+          autoComplete={hasPassword ? "current-password" : "off"}
+          placeholder={hasPassword ? "" : "DELETE"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </label>
       {error && <div className="error">{error}</div>}
       <div className="row">
         <button type="button" className="btn secondary" disabled={busy}
           onClick={() => { setOpen(false); setPassword(""); setError(""); }}>Cancel</button>
-        <button type="submit" className="btn" style={{ background: "var(--danger)" }} disabled={busy || !password}>
+        <button type="submit" className="btn" style={{ background: "var(--danger)" }} disabled={busy || !canConfirm}>
           {busy ? "Deleting…" : "Delete permanently"}
         </button>
       </div>

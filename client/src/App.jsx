@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { api, getToken, setToken } from "./api.js";
 import Auth from "./pages/Auth.jsx";
+import AuthCallback from "./pages/AuthCallback.jsx";
 import Onboarding from "./pages/Onboarding.jsx";
 import Home from "./pages/Home.jsx";
 import AddFood from "./pages/AddFood.jsx";
@@ -58,7 +59,9 @@ export default function App() {
     <AuthCtx.Provider value={{ user, setUser, login, logout }}>
       {!user ? (
         <Routes>
-          <Route path="*" element={<Auth />} />
+          <Route path="/auth" element={<Auth />} />
+          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="*" element={<Navigate to="/auth" replace />} />
         </Routes>
       ) : !user.onboarded ? (
         <Routes>

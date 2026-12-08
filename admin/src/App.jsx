@@ -43,7 +43,7 @@ export default function App() {
           <h1>📊 CalSnap Admin</h1>
           <nav className="admin-nav">
             <NavLink to="/" end>Overview</NavLink>
-            <NavLink to="/users">Users</NavLink>
+            <NavLink to="/users">User management</NavLink>
             <NavLink to="/subscriptions">Pro &amp; revenue</NavLink>
             <NavLink to="/ai">AI activity</NavLink>
           </nav>
@@ -76,7 +76,8 @@ function Login({ notice, onLogin }) {
     setError("");
     setBusy(true);
     try {
-      const { token, user } = await api("/auth/login", { method: "POST", body: { email, password } });
+      const cleanId = email.trim();
+      const { token, user } = await api("/auth/login", { method: "POST", body: { userId: cleanId, email: cleanId, password } });
       if (user.role !== "admin") {
         setError("This account is not an admin. Ask an existing admin to give you access.");
         return;
@@ -99,8 +100,8 @@ function Login({ notice, onLogin }) {
         </div>
         {notice && <div className="error">{notice}</div>}
         <label className="stack small" style={{ gap: 6 }}>
-          Email
-          <input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          User id
+          <input className="input" type="text" autoComplete="username" placeholder="User id" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="stack small" style={{ gap: 6 }}>
           Password

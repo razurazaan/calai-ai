@@ -1,10 +1,15 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated, { Easing, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
 import { useColors } from '@/lib/theme';
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 // Circular progress ring. `value`/`max` fill the ring; children render in the middle.
+// The ring fills up from empty when it first appears and glides to each new value
+// (instantly when the phone's "reduce motion" setting is on).
 export function Ring({
   value,
   max,
@@ -25,11 +30,18 @@ export function Ring({
   const circ = 2 * Math.PI * r;
   const pct = max > 0 ? Math.min(1, value / max) : 0;
   const over = max > 0 && value > max;
+
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    progress.set(withTiming(pct, { duration: 900, easing: Easing.out(Easing.cubic) }));
+  }, [pct, progress]);
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: circ * (1 - progress.get()) }));
+
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
         <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={c.soft} strokeWidth={stroke} />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -38,7 +50,7 @@ export function Ring({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={circ * (1 - pct)}
+          animatedProps={animatedProps}
         />
       </Svg>
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>

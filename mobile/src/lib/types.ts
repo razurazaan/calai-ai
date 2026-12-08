@@ -16,11 +16,16 @@ export type Profile = {
 
 export type User = {
   _id: string;
+  userId?: string;
   name: string;
   email: string;
   onboarded: boolean;
   profile: Profile;
-  goals: Nutrition;
+  goals: Nutrition & { steps?: number; water?: number };
+  role?: 'user' | 'admin';
+  hasPassword?: boolean;
+  authProviders?: ('email' | 'google')[];
+  plan?: { tier?: 'free' | 'pro'; period?: 'trial' | 'month' | string; expiresAt?: string | null };
   weights: { date: string; kg: number }[];
 };
 
@@ -50,5 +55,16 @@ export type FoodDraft = Partial<Nutrition> & {
 };
 
 export type FoodLog = FoodDraft & Nutrition & { _id: string; name: string; servings: number; createdAt: string };
+
+// An achievement badge from GET /api/stats/achievements
+export type Badge = {
+  id: string;
+  emoji: string;
+  title: string;
+  desc: string;
+  value: number;
+  target: number;
+  unlocked: boolean;
+};
 
 export type AiUsage = { enabled: boolean; limit: number; used: number; left: number };
