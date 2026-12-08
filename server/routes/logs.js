@@ -2,6 +2,7 @@ import { Router } from "express";
 import FoodLog from "../models/FoodLog.js";
 import { requireAuth } from "../middleware/auth.js";
 import { wrap } from "../utils/wrap.js";
+import { isCloudinaryConfigured, isDataUrl, checkImageDataUrl, uploadFoodImage, deleteFoodImages } from "../utils/foodImage.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -82,14 +83,52 @@ router.get(
   })
 );
 
+// Turns the `image` sent by the app into what is stored. A new photo (data URL) goes to Cloudinary
+// when it is configured; the entry's current image may be sent back unchanged; null or "" removes it.
+// Returns { image, imagePublicId } to save (undefined fields = no change) and the old Cloudinary id to delete.
+async function resolveImage(value, userId, existing) {
+  if (value === undefined || (existing && value === existing.image)) return { update: {}, oldId: null };
+  const oldId = existing?.imagePublicId || null;
+  if (value === null || value === "") return { update: { image: undefined, imagePublicId: undefined }, oldId };
+  if (!isDataUrl(value)) {
+    const err = new Error("Invalid image");
+    err.status = 400;
+    throw err;
+  }
+  checkImageDataUrl(value);
+  if (!isCloudinaryConfigured()) return { update: { image: value, imagePublicId: undefined }, oldId };
+  const { url, publicId } = await uploadFoodImage(value, userId);
+  return { update: { image: url, imagePublicId: publicId }, oldId };
+}
+
+// $unset the fields resolveImage cleared, $set the rest
+function toUpdate(data, imageUpdate) {
+  const $set = { ...data };
+  delete $set.image;
+  const $unset = {};
+  for (const [k, v] of Object.entries(imageUpdate)) {
+    if (v === undefined) $unset[k] = 1;
+    else $set[k] = v;
+  }
+  return Object.keys($unset).length ? { $set, $unset } : { $set };
+}
+
 router.post(
   "/",
   wrap(async (req, res) => {
     const data = pick(req.body);
     if (!data.name || !DATE_RE.test(data.date || ""))
       return res.status(400).json({ message: "name and date are required" });
-    const entry = await FoodLog.create({ ...data, user: req.userId });
-    res.status(201).json(entry);
+    const { update } = await resolveImage(data.image, req.userId, null);
+    delete data.image;
+    for (const [k, v] of Object.entries(update)) if (v !== undefined) data[k] = v;
+    try {
+      const entry = await FoodLog.create({ ...data, user: req.userId });
+      res.status(201).json(entry);
+    } catch (err) {
+      await deleteFoodImages([update.imagePublicId]); // don't leave an orphan photo behind
+      throw err;
+    }
   })
 );
 
@@ -99,12 +138,22 @@ router.put(
     const data = pick(req.body);
     if (data.date !== undefined && !DATE_RE.test(data.date))
       return res.status(400).json({ message: "date must be YYYY-MM-DD" });
-    const entry = await FoodLog.findOneAndUpdate(
-      { _id: req.params.id, user: req.userId },
-      data,
-      { returnDocument: "after", runValidators: true }
-    );
+    const existing = await FoodLog.findOne({ _id: req.params.id, user: req.userId }, "image imagePublicId");
+    if (!existing) return res.status(404).json({ message: "Entry not found" });
+    const { update, oldId } = await resolveImage(data.image, req.userId, existing);
+    let entry;
+    try {
+      entry = await FoodLog.findOneAndUpdate(
+        { _id: req.params.id, user: req.userId },
+        toUpdate(data, update),
+        { returnDocument: "after", runValidators: true }
+      );
+    } catch (err) {
+      await deleteFoodImages([update.imagePublicId]);
+      throw err;
+    }
     if (!entry) return res.status(404).json({ message: "Entry not found" });
+    if ("image" in update && oldId) await deleteFoodImages([oldId]);
     res.json(entry);
   })
 );
@@ -114,6 +163,7 @@ router.delete(
   wrap(async (req, res) => {
     const entry = await FoodLog.findOneAndDelete({ _id: req.params.id, user: req.userId });
     if (!entry) return res.status(404).json({ message: "Entry not found" });
+    await deleteFoodImages([entry.imagePublicId]);
     res.json({ ok: true });
   })
 );

@@ -18,6 +18,9 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Food photos: cloudinary://<api_key>:<api_secret>@<cloud_name>
+      - key: CLOUDINARY_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: GEMINI_MODEL

@@ -5,6 +5,7 @@ import DailyActive from "../models/DailyActive.js";
 import StepLog from "../models/StepLog.js";
 import WaterLog from "../models/WaterLog.js";
 import { forgetUserStatus } from "../middleware/auth.js";
+import { deleteUserFoodImages } from "./foodImage.js";
 
 // Deletes an account and everything tied to it: profile, food logs (with photos), AI history,
 // activity, step and water history. Used by the admin website and by "Delete account" in the app.
@@ -21,6 +22,7 @@ export async function deleteUserAndData(userId) {
     StepLog.deleteMany({ user: user._id }),
     WaterLog.deleteMany({ user: user._id }),
   ]);
+  await deleteUserFoodImages(user._id);
   forgetUserStatus(user._id);
   return { user, deletedLogs: logs.deletedCount, deletedAiEvents: events.deletedCount };
 }
