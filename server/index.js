@@ -17,6 +17,8 @@ import stepRoutes from "./routes/steps.js";
 import waterRoutes from "./routes/water.js";
 import statsRoutes from "./routes/stats.js";
 import appRoutes, { updatesDir } from "./routes/app.js";
+import savedMealRoutes from "./routes/savedMeals.js";
+import productRoutes from "./routes/products.js";
 import { initJwtSecret } from "./middleware/auth.js";
 import { loadGeminiKey } from "./utils/geminiKey.js";
 import "./utils/googleOAuth.js"; // initialize passport Google strategy
@@ -53,6 +55,8 @@ app.use("/api/steps", stepRoutes);
 app.use("/api/water", waterRoutes);
 app.use("/api/stats", statsRoutes);
 app.use("/api/app", appRoutes);
+app.use("/api/saved-meals", savedMealRoutes);
+app.use("/api/products", productRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ message: "API route not found" }));
 
 // Live-update bundles for the apps. A bundle's file name contains its version, so it never changes.

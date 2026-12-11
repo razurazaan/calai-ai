@@ -1,4 +1,10 @@
-import { v2 as cloudinary } from "cloudinary";
+const cloudinaryUrl = process.env.CLOUDINARY_URL?.trim();
+if (cloudinaryUrl && !/^cloudinary:\/\//i.test(cloudinaryUrl)) {
+  console.warn("Ignoring invalid CLOUDINARY_URL; food photos will be stored in the database.");
+  delete process.env.CLOUDINARY_URL;
+}
+
+const { v2: cloudinary } = await import("cloudinary");
 
 // Food photos are stored on Cloudinary when it is configured: the log keeps only the image URL.
 // Configure with CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>

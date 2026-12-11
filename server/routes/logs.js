@@ -43,6 +43,31 @@ router.get(
   })
 );
 
+// GET /api/logs/history?q=...&limit=50&offset=0 -> a searchable, paginated meal history
+router.get(
+  "/history",
+  wrap(async (req, res) => {
+    const rawQuery = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 80) : "";
+    const limitParam = Number.parseInt(req.query.limit, 10);
+    const offsetParam = Number.parseInt(req.query.offset, 10);
+    const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 50;
+    const offset = Number.isFinite(offsetParam) ? Math.max(offsetParam, 0) : 0;
+    const filter = { user: req.userId };
+    if (rawQuery) {
+      const escaped = rawQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.$or = [
+        { name: { $regex: escaped, $options: "i" } },
+        { "items.name": { $regex: escaped, $options: "i" } },
+      ];
+    }
+    const [entries, total] = await Promise.all([
+      FoodLog.find(filter).sort({ date: -1, createdAt: -1 }).skip(offset).limit(limit),
+      FoodLog.countDocuments(filter),
+    ]);
+    res.json({ entries, total, hasMore: offset + entries.length < total });
+  })
+);
+
 // GET /api/logs/summary?from=YYYY-MM-DD&to=YYYY-MM-DD -> per-day totals
 router.get(
   "/summary",

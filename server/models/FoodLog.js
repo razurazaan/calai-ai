@@ -37,7 +37,7 @@ const foodLogSchema = new mongoose.Schema(
     notes: String,
     image: String, // Cloudinary URL of the photo (older entries: small JPEG thumbnail as data URL)
     imagePublicId: String, // Cloudinary id of `image`, to delete it with the entry
-    source: { type: String, enum: ["ai-photo", "ai-text", "manual"], default: "manual" },
+    source: { type: String, enum: ["ai-photo", "ai-text", "barcode", "saved", "manual"], default: "manual" },
   },
   { timestamps: true }
 );
